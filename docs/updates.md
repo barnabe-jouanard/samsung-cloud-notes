@@ -10,7 +10,7 @@ Click the **version number** below the account menu to open update settings. The
 
 ## Package and trust contract
 
-The bundle defaults to repository `Clascheurduturfu/samsung-cloud-notes` and asset prefix `SamsungCloudNotes`; the packager records these in `UpdateRepository` and `UpdateAssetPrefix`. The app identity remains `local.samsung-cloud-notes`.
+The bundle defaults to repository `barnabe-jouanard/samsung-cloud-notes` and asset prefix `SamsungCloudNotes`; the packager records these in `UpdateRepository` and `UpdateAssetPrefix`. The app identity remains `local.samsung-cloud-notes`.
 
 The single deterministic package name is `SamsungCloudNotes-VERSION-macOS.zip`, containing the universal `Samsung Cloud Notes.app`. GitHub's asset API must provide its ID, size and `sha256:` digest. Missing/ambiguous assets or missing digests are rejected. The release feed is bounded to its first 300 records; drafts and unsupported version formats are ignored. Stable final tags retain compatibility with the older `v1.1` spelling. New publication uses full three-component versions.
 

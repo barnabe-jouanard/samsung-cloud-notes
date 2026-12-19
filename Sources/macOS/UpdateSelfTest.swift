@@ -18,7 +18,7 @@ enum NotesUpdateSelfTest {
         guard updater.status == expectedStatus, updater.release == nil, !updater.busy else { throw NotesError.message("A stale channel response changed update state.") }
         let reopened = NotesAppUpdates(preferences:defaults)
         guard reopened.channel == .stable, reopened.automaticallyCheck else { throw NotesError.message("Update preferences did not survive recreation.") }
-        updater.release = NotesGitHubRelease(tag_name:"9.0.0",html_url:URL(string:"https://github.com/Clascheurduturfu/samsung-cloud-notes/releases/tag/v9.0.0")!,draft:false,prerelease:false,body:"fixture",assets:[])
+        updater.release = NotesGitHubRelease(tag_name:"9.0.0",html_url:URL(string:"https://github.com/barnabe-jouanard/samsung-cloud-notes/releases/tag/v9.0.0")!,draft:false,prerelease:false,body:"fixture",assets:[])
         let model = NotesModel(); model.busy = true
         updater.install(model:model)
         guard !updater.busy, !updater.installing, model.busy else { throw NotesError.message("Updater interrupted a critical app operation.") }

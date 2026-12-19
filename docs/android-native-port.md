@@ -20,7 +20,7 @@ The account screen displays `1.2.0`; the native package reports `4.4.48.15-nativ
 
 ## Using the native port
 
-1. Install `SamsungNotes-native-1.2.0.apk` from the [1.2.0 release](https://github.com/Clascheurduturfu/samsung-cloud-notes/releases/tag/v1.2.0) on a non-Samsung ARM phone running Android 10 or later, or build it yourself from the exact supported APK using [the builder](../android-samsung-port/README.md). A port signed with a local key cannot replace the official Samsung-signed installation. Keep the same local key for updates.
+1. Install `SamsungNotes-native-1.2.0.apk` from the [1.2.0 release](https://github.com/barnabe-jouanard/samsung-cloud-notes/releases/tag/v1.2.0) on a non-Samsung ARM phone running Android 10 or later, or build it yourself from the exact supported APK using [the builder](../android-samsung-port/README.md). A port signed with a local key cannot replace the official Samsung-signed installation. Keep the same local key for updates.
 2. Open Samsung Notes, then **Settings → Samsung Cloud** and **Sign in with Samsung**. Complete verification in the browser. Windows and the Samsung Account system app are not required.
 3. Use **Download notes** for a local library. Enable **Two-way sync** to send native edits and folder changes to Samsung Cloud; **Sync now** requests an immediate sync. Samsung's normal Wi-Fi-only setting still applies.
 4. Edit text, handwriting and pages in Samsung's editor. Native documents remain available offline; edits are queued locally until the next successful sync.

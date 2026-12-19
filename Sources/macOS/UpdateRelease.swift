@@ -69,7 +69,7 @@ struct NotesUpdateConfiguration {
     let bundleID: String
     static var current: Self {
         let info = Bundle.main.infoDictionary ?? [:]
-        return Self(repository: info["UpdateRepository"] as? String ?? "Clascheurduturfu/samsung-cloud-notes",
+        return Self(repository: info["UpdateRepository"] as? String ?? "barnabe-jouanard/samsung-cloud-notes",
                     assetPrefix: info["UpdateAssetPrefix"] as? String ?? "SamsungCloudNotes",
                     bundleName: "Samsung Cloud Notes.app", bundleID: Bundle.main.bundleIdentifier ?? "local.samsung-cloud-notes")
     }

@@ -38,7 +38,7 @@ cat > "$APP/Contents/Info.plist" <<'PLIST'
 <key>CFBundlePackageType</key><string>APPL</string>
 <key>LSMinimumSystemVersion</key><string>13.0</string>
 <key>NSHighResolutionCapable</key><true/>
-<key>UpdateRepository</key><string>Clascheurduturfu/samsung-cloud-notes</string>
+<key>UpdateRepository</key><string>barnabe-jouanard/samsung-cloud-notes</string>
 <key>UpdateAssetPrefix</key><string>SamsungCloudNotes</string>
 </dict></plist>
 PLIST

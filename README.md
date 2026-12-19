@@ -13,7 +13,7 @@
 
 > **Unofficial interoperability project.** Not affiliated with, endorsed by, or supported by Samsung. These apps use reverse-engineered private APIs that can change without notice. No Samsung application source or icon artwork is distributed in Git. Samsung Notes and Samsung Cloud are Samsung trademarks.
 
-> **New in 1.2.0:** editing text preserves Samsung formatting across Mac, iOS, and standalone Android (`RichText` + read-only **Formatted** view on Mac/iOS); fixes pictures/tables sync (`zeroLengthSpanList` / attachment cleanup); adds automatic saves, background cloud polling, and automatic **Apple Notes** two-way sync with menu-bar mode and deleted-note cleanup on Mac; merges nested collapsible folders ([#2](https://github.com/Clascheurduturfu/samsung-cloud-notes/pull/2)) and sticky-memo previews ([#3](https://github.com/Clascheurduturfu/samsung-cloud-notes/pull/3)); and promotes the **native Samsung Notes Android port** (`1.2.0`) with real-Pixel validation. See the [changelog](CHANGELOG.md) and [validation](docs/validation.md).
+> **New in 1.2.0:** editing text preserves Samsung formatting across Mac, iOS, and standalone Android (`RichText` + read-only **Formatted** view on Mac/iOS); fixes pictures/tables sync (`zeroLengthSpanList` / attachment cleanup); adds automatic saves, background cloud polling, and automatic **Apple Notes** two-way sync with menu-bar mode and deleted-note cleanup on Mac; merges nested collapsible folders ([#2](https://github.com/barnabe-jouanard/samsung-cloud-notes/pull/2)) and sticky-memo previews ([#3](https://github.com/barnabe-jouanard/samsung-cloud-notes/pull/3)); and promotes the **native Samsung Notes Android port** (`1.2.0`) with real-Pixel validation. See the [changelog](CHANGELOG.md) and [validation](docs/validation.md).
 
 ## What it does
 
@@ -35,13 +35,13 @@
 | Android (native port) | Prebuilt APK and patcher/bridge (`1.2.0`) based on Samsung Notes `4.4.48.15`; Android 10+, ARM; validated on a real Pixel |
 | Windows | Optional connection-export helper, version 0.1.3 |
 
-**Native Samsung editor (1.2.0):** the separate [native Android port](docs/android-native-port.md) retains Samsung's text, pen and page engine and supplies independent browser sign-in plus cloud sync. A prebuilt `SamsungNotes-native-1.2.0.apk` is attached to the [**1.2.0 release**](https://github.com/Clascheurduturfu/samsung-cloud-notes/releases/tag/v1.2.0) for non-Samsung Android 10+ ARM phones; it cannot replace Samsung Notes on a Galaxy. The builder can also produce it from your own hash-pinned Samsung Notes APK. Validated on emulator checks and by hand on a real Pixel phone (sign-in and two-way sync). The Compose client above remains the fully authored Android alternative.
+**Native Samsung editor (1.2.0):** the separate [native Android port](docs/android-native-port.md) retains Samsung's text, pen and page engine and supplies independent browser sign-in plus cloud sync. A prebuilt `SamsungNotes-native-1.2.0.apk` is attached to the [**1.2.0 release**](https://github.com/barnabe-jouanard/samsung-cloud-notes/releases/tag/v1.2.0) for non-Samsung Android 10+ ARM phones; it cannot replace Samsung Notes on a Galaxy. The builder can also produce it from your own hash-pinned Samsung Notes APK. Validated on emulator checks and by hand on a real Pixel phone (sign-in and two-way sync). The Compose client above remains the fully authored Android alternative.
 
 ## Get started
 
 ### Mac
 
-Download the universal Mac app from the [**latest release**](https://github.com/Clascheurduturfu/samsung-cloud-notes/releases/latest), unzip it, and drag `Samsung Cloud Notes.app` to Applications. Releases include SHA-256 checksums. You can also [build from source](#build-from-source).
+Download the universal Mac app from the [**latest release**](https://github.com/barnabe-jouanard/samsung-cloud-notes/releases/latest), unzip it, and drag `Samsung Cloud Notes.app` to Applications. Releases include SHA-256 checksums. You can also [build from source](#build-from-source).
 
 The app is locally signed, not Developer ID signed or notarized. If macOS blocks the first launch, use **System Settings → Privacy & Security → Open Anyway** after checking that you downloaded this release. Do not disable Gatekeeper globally.
 
@@ -68,7 +68,7 @@ scnotes edit "Shopping list" --body-file list.txt
 
 ### iPhone, iPad and Android
 
-There are no store builds. The [latest release](https://github.com/Clascheurduturfu/samsung-cloud-notes/releases/latest) has an Android APK and an unsigned iOS IPA for sideloading, or build from source with Xcode or Android Studio; see [iPhone & Android](docs/mobile.md) for installing, sign-in and limits. Each device signs in on its own and registers its own identity with Samsung.
+There are no store builds. The [latest release](https://github.com/barnabe-jouanard/samsung-cloud-notes/releases/latest) has an Android APK and an unsigned iOS IPA for sideloading, or build from source with Xcode or Android Studio; see [iPhone & Android](docs/mobile.md) for installing, sign-in and limits. Each device signs in on its own and registers its own identity with Samsung.
 
 ### Local data and credentials
 
@@ -95,7 +95,7 @@ Samsung's private services require an accepted Android compatibility profile on 
 Use Xcode or the Command Line Tools, a logged-in graphical Mac session and an unlocked login Keychain. No third-party Swift packages are needed. Development used Xcode Swift 6.4 in Swift 5 language mode.
 
 ```sh
-git clone https://github.com/Clascheurduturfu/samsung-cloud-notes.git
+git clone https://github.com/barnabe-jouanard/samsung-cloud-notes.git
 cd samsung-cloud-notes
 bash scripts/build-macos.sh
 ```
@@ -169,7 +169,7 @@ flowchart LR
 
 ## Credits
 
-- **[Anup Yadav (@yanup2913)](https://github.com/yanup2913)** contributed nested folders with collapsible folder trees ([#2](https://github.com/Clascheurduturfu/samsung-cloud-notes/pull/2)) and sticky-memo handwriting previews with attachment saving ([#3](https://github.com/Clascheurduturfu/samsung-cloud-notes/pull/3)).
+- **[Anup Yadav (@yanup2913)](https://github.com/yanup2913)** contributed nested folders with collapsible folder trees ([#2](https://github.com/barnabe-jouanard/samsung-cloud-notes/pull/2)) and sticky-memo handwriting previews with attachment saving ([#3](https://github.com/barnabe-jouanard/samsung-cloud-notes/pull/3)).
 - **[Charles Bel / samsung-re-health](https://github.com/charlesbel/samsung-re-health)** — MIT-licensed account bootstrap, browser encryption and SCSP exchange informed the Swift adaptation in `Sources/Shared/Authentication.swift` and its Kotlin port in `android/app/src/main/java/local/samsungcloudnotes/Auth.kt`. Its [full license](docs/third-party/samsung-re-health-LICENSE.txt) is retained and bundled in Mac, iOS and Android builds.
 - **[twangodev / sdocx](https://github.com/twangodev/sdocx)** — published format research helped interpret stroke framing and point channels. No upstream sdocx code is bundled.
 - **[Mhemd139 / Inkport](https://github.com/Mhemd139/Samsung_Notes)** — useful reference for Samsung Notes file-viewing workflows; no upstream code is bundled.
