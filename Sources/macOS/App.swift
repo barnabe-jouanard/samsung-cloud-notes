@@ -180,7 +180,7 @@ struct NotesView: View {
                     }
                     Divider()
                     HStack {
-                        Text(model.dirty ? (model.editable ? "Local draft · saves itself after a minute without changes" : "Local draft") : "Cloud copy").foregroundStyle(model.dirty ? .orange : .secondary)
+                        Text(model.dirty ? (live.willAutosave(model) ? "Local draft · saves itself after a minute without changes" : "Local draft") : "Cloud copy").foregroundStyle(model.dirty ? .orange : .secondary)
                         if model.dirty && !model.draftConflict {
                             Button("Discard local changes") { model.discardLocalChanges() }.buttonStyle(.link).disabled(model.busy)
                         }
@@ -206,16 +206,18 @@ struct NotesView: View {
                 .help("Download the latest cloud copy and archive local edits. To clear edits while offline, use Discard local changes.")
             Button { Task { await model.export() } } label: { Label("Export", systemImage: "square.and.arrow.up") }.disabled(model.busy || model.document == nil)
             Button { do { _ = try LocalStore.directory("Backups"); NSWorkspace.shared.open(LocalStore.root) } catch { model.error = error.localizedDescription } } label: { Label("Local copies", systemImage: "folder") }
-            Menu {
-                Button("Sync now…") { confirmAppleSync = true }
-                Toggle("Keep in sync automatically", isOn: $live.enabled)
-                Divider()
-                Toggle("Stay in menu bar when closed", isOn: $keepInMenuBar)
-            } label: { Label("Sync with Apple Notes", systemImage: "note.text") } primaryAction: { confirmAppleSync = true }
-                // This button keeps the menu it was built with, check marks included; rebuilt when a setting changes.
-                .id("\(live.enabled) \(keepInMenuBar)")
-                .disabled(model.busy || model.notes.isEmpty)
-                .help("Copy your Samsung notes, with formatting and checklists, into Apple Notes (On My Mac), and bring back text and checklist changes made there. Once synced, changes on either side follow automatically (menu).")
+            if live.enabled {
+                Menu {
+                    Button("Sync now…") { confirmAppleSync = true }
+                    Toggle("Keep in sync automatically", isOn: $live.automatic)
+                    Divider()
+                    Toggle("Stay in menu bar when closed", isOn: $keepInMenuBar)
+                } label: { Label("Sync with Apple Notes", systemImage: "note.text") } primaryAction: { confirmAppleSync = true }
+                    // Rebuild the menu when a check mark changes.
+                    .id("\(live.automatic) \(keepInMenuBar)")
+                    .disabled(model.busy || live.busy || model.notes.isEmpty)
+                    .help("Copy your Samsung notes to On My Mac and bring back text and checklist changes from Apple Notes.")
+            }
             Button { Task { await model.save() } } label: { Label("Save to cloud", systemImage: "icloud.and.arrow.up") }.disabled(model.busy || !model.dirty || !model.editable).keyboardShortcut("s")
         }
         Divider()
@@ -244,9 +246,10 @@ struct NotesView: View {
             }.padding(24).frame(width: 440)
         }
         .confirmationDialog("Sync with Apple Notes?", isPresented: $confirmAppleSync) {
-            Button("Quit Notes and sync") { Task { await model.syncAppleNotes() } }
+            Button("Quit Notes and sync") { Task { await live.syncNow() } }
         } message: {
-            Text("Apple Notes will be closed for a moment while the \"Samsung Notes\" folder in On My Mac is updated, then reopened. iCloud notes are never touched. Changes made in Apple Notes come back here as local drafts for you to review and save.")
+            Text("This briefly closes Apple Notes, backs up its entire database locally and updates the “Samsung Notes” folder in On My Mac. " +
+                 (live.automatic ? "Apple Notes edits save to Samsung Cloud after a minute without changes." : "Apple Notes edits return as local drafts for you to review and save."))
         }
         .alert("Samsung Cloud Notes", isPresented: Binding(get: { model.error != nil }, set: { if !$0 { model.error = nil } })) { Button("OK") { model.error = nil } } message: { Text(model.error ?? "") }
         .onChange(of: model.selection) { value in Task { await model.select(value) } }
@@ -261,6 +264,35 @@ struct NotesView: View {
     }
 }
 
+private struct AppleNotesSettings: View {
+    @ObservedObject var live: AppleNotesLive
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 16) {
+            VStack(alignment: .leading, spacing: 6) {
+                Toggle("Enable Apple Notes integration", isOn: $live.enabled)
+                Text("Choose “Sync with Apple Notes” in the toolbar to mirror notes in On My Mac. Sync briefly closes Notes and backs up its entire database locally.")
+                    .foregroundStyle(.secondary)
+                if live.enabled {
+                    Text("If access is denied").font(.headline).padding(.top, 6)
+                    Text(AppleNotesAccess.guidance).font(.callout).textSelection(.enabled)
+                }
+            }
+            Divider()
+            VStack(alignment: .leading, spacing: 6) {
+                Toggle("Keep in sync automatically", isOn: $live.automatic).disabled(!live.enabled)
+                Text("Starts after the first sync, or immediately for an existing mirror. Apple Notes edits save to Samsung Cloud after a minute without changes. Editing here can close Apple Notes temporarily.")
+                    .foregroundStyle(.secondary)
+            }
+            Text("Turning off the integration keeps copies, drafts and backups.").font(.caption)
+        }
+        .disabled(live.busy)
+        .fixedSize(horizontal: false, vertical: true)
+        .padding(20)
+        .frame(width: 440)
+    }
+}
+
 @main struct SamsungCloudNotesApp: App {
     @NSApplicationDelegateAdaptor(NotesAppDelegate.self) var delegate
     @AppStorage(MenuBarMode.key, store: MenuBarMode.store) private var keepInMenuBar = false
@@ -268,8 +300,12 @@ struct NotesView: View {
         if MenuBarMode.store.bool(forKey: MenuBarMode.key) { MenuBarMode.forgetHiddenItem() }
         if CommandLine.arguments.contains("--updater-state-test") {
             Task { @MainActor in
-                do { try await NotesUpdateSelfTest.runState(); try await DraftSelfTest.run(); exit(0) }
-                catch { fputs("Updater state test failed: \(error.localizedDescription)\n",stderr); exit(1) }
+                do {
+                    try await NotesUpdateSelfTest.runState()
+                    try await DraftSelfTest.run()
+                    try await AppleNotesLive.selfTest()
+                    exit(0)
+                } catch { fputs("Offline state test failed: \(error.localizedDescription)\n",stderr); exit(1) }
             }
             RunLoop.main.run()
         }
@@ -278,6 +314,11 @@ struct NotesView: View {
             catch { exit(1) }
         }
         if CommandLine.arguments.dropFirst().first == "--cli" { CommandLineTool.run(Array(CommandLine.arguments.dropFirst(2))) }
+        let appleCommands: Set<String> = ["--sync-apple-notes", "--sync-apple-notes-from-cache", "--apple-notes-dbtest", "--apple-notes-cachetest"]
+        if !appleCommands.isDisjoint(with: CommandLine.arguments) {
+            do { try AppleNotesPreferences.app.requireEnabled() }
+            catch { fputs(error.localizedDescription + "\n", stderr); exit(1) }
+        }
         if CommandLine.arguments.contains("--session-stdin") {
             do { transientSession = try JSONDecoder().decode(AccountSession.self, from: FileHandle.standardInput.readDataToEndOfFile()) }
             catch { fputs("Invalid session input.\n", stderr); exit(1) }
@@ -457,7 +498,10 @@ struct NotesView: View {
     var body: some Scene {
         WindowGroup(id: "main") {
             NotesView(model: delegate.model, live: delegate.live)
-                .onAppear { NotesUpdateReadiness.acknowledge(); NotesAppUpdates.shared.checkAtLaunch() }
+                .onAppear {
+                    guard !MenuBarMode.testing else { return }
+                    NotesUpdateReadiness.acknowledge(); NotesAppUpdates.shared.checkAtLaunch()
+                }
         }.defaultSize(width: 1150, height: 760)
             .commands {
                 CommandGroup(after: .appSettings) {
@@ -465,6 +509,7 @@ struct NotesView: View {
                     Button("Install Command Line Tool…") { CommandLineTool.installFromApp() }
                 }
             }
+        Settings { AppleNotesSettings(live: delegate.live) }
         MenuBarExtra(isInserted: $keepInMenuBar) {
             NotesMenuBarContent(model: delegate.model, live: delegate.live)
         } label: {
