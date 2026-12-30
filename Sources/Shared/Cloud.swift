@@ -48,6 +48,12 @@ extension XMLElement {
         if let attribute = attribute(forName: name) { attribute.stringValue = value }
         else { addAttribute(XMLNode.attribute(withName: name, stringValue: value) as! XMLNode) }
     }
+    /// All descendant elements with `name`, depth first in document order. Walks the tree because
+    /// `.//name` on a nested element can also return later elements (seen on macOS 27.2 and 27.3).
+    func descendants(_ name: String) -> [XMLElement] {
+        let nodes: [XMLNode]? = children // Optional in Foundation, not in PortableXML.
+        return (nodes ?? []).compactMap { $0 as? XMLElement }.flatMap { ($0.name == name ? [$0] : []) + $0.descendants(name) }
+    }
 }
 
 enum StyledText {

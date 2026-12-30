@@ -127,7 +127,7 @@ struct DrawingPage: Identifiable {
         background = UInt32(truncatingIfNeeded: Int64(page.attr("bgColor")) ?? -1)
         strokes = []
         for layer in page.first("layerList")?.elements(forName: "layer") ?? [] where layer.attr("visible") != "false" {
-            let objects = (try? layer.nodes(forXPath: ".//objectList/object")) as? [XMLElement] ?? []
+            let objects = layer.descendants("object").filter { $0.parent?.name == "objectList" }
             for object in objects {
                 guard object.attr("type") == "stroke", let data = Data(base64Encoded: object.value("strokeBinary")), data.count <= 16_000_000,
                       let stroke = try? InkStroke(data) else { unsupported += 1; continue }

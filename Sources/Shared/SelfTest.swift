@@ -59,6 +59,10 @@ enum SelfTest {
         guard ink.points.count == 2, ink.points[1] == CGPoint(x: 30, y: 40), ink.color == 0xff123456 else { throw NotesError.message("Drawing coordinates or color mismatch.") }
         do { _ = try InkStroke(inkFixture.prefix(25)); throw NotesError.message("Truncated drawing was accepted.") }
         catch let error as NotesError { if error.localizedDescription == "Truncated drawing was accepted." { throw error } }
+        let inkObject = "<object type=\"stroke\"><strokeBinary>\(inkFixture.base64EncodedString())</strokeBinary></object>"
+        let inkPages = [3, 2, 1].map { "<page><layerList><layer><objectList>" + String(repeating: inkObject, count: $0) + "</objectList></layer></layerList></page>" }.joined()
+        let drawing = try CloudDocument(serverID: "drawing", data: Data("<CompareNoteView><noteResource><pageList>\(inkPages)</pageList></noteResource></CompareNoteView>".utf8))
+        guard drawing.drawingPages.map({ $0.strokes.count }) == [3, 2, 1] else { throw NotesError.message("Drawing pages do not hold their own strokes.") }
         let mixed = "<?a 'span/bold'='1,True'?>" + Data("one".utf8).base64EncodedString() + "<?a 'span/bold'?>" + Data("\ntwo".utf8).base64EncodedString()
         guard try StyledText.decode(Data(mixed.utf8).base64EncodedString()) == "one\ntwo" else { throw NotesError.message("Styled spans mismatch.") }
         let cursor = Data(base64Encoded: CloudClient.initialCursor("NOTE"))!
