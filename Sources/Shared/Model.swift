@@ -303,14 +303,22 @@ import Combine
         }
         scheduleAutosave(after: Self.autosaveDelay)
     }
-    /// Saves the open note once it has gone `seconds` without changes (typed here or arriving from Apple Notes).
+    var canAutosave: Bool {
+        #if os(macOS)
+        // A recovered Mac draft may be an Apple Notes import. Only the opt-in sync queue can upload it untouched.
+        return editingHere && editable
+        #else
+        return dirty && editable
+        #endif
+    }
+    /// Recheck when the delay expires in case the user reverted an edit or another draft was presented.
     func scheduleAutosave(after seconds: UInt64) {
         autosaveTask?.cancel(); autosaveTask = nil
-        guard let document, dirty, editable else { return }
+        guard let document, canAutosave else { return }
         let id = document.serverID, ticket = generation
         autosaveTask = Task {
             try? await Task.sleep(nanoseconds: seconds * 1_000_000_000)
-            guard !Task.isCancelled, generation == ticket, self.document?.serverID == id, dirty, editable else { return }
+            guard !Task.isCancelled, generation == ticket, self.document?.serverID == id, canAutosave else { return }
             if busy { scheduleAutosave(after: 5); return }
             await save()
         }

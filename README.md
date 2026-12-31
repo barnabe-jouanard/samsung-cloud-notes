@@ -20,7 +20,7 @@
 - **Connect anywhere.** Samsung's own browser login and verification on every platform; no Galaxy device, Samsung Notes install or Windows PC required.
 - **Browse your library.** Notes, nested folders, trash, title and typed-text search, plus sticky-memo `.sdocx` handwriting previews.
 - **Edit typed text.** Change a supported note's title and main text, then save to Samsung Cloud with automatic idle saves. Existing formatting is kept.
-- **Sync with Apple Notes (Mac).** Two-way mirror with Apple Notes, menu-bar background sync, and automatic cleanup when notes are trashed on Samsung.
+- **Sync with Apple Notes (Mac, optional).** Mirror Samsung notes in **On My Mac** and send text and checklist edits back to Samsung Cloud.
 - **Keep local copies.** Persistent note/attachment caches, drafts, earlier drafts and pre-save backups.
 - **Preview drawings.** Supported handwriting strokes inline or as a generated PDF.
 - **Open and export.** Supported attachments, original cloud XML and a text copy.
@@ -47,11 +47,23 @@ The app is locally signed, not Developer ID signed or notarized. If macOS blocks
 
 1. Open **Samsung Cloud Notes** and choose **Sign in with Samsung**.
 2. Complete Samsung's own login and verification in the browser. The app never handles your password.
-3. Browse your notes. Edits stay local until you choose **Save to cloud**.
+3. Browse and edit your notes. Edits to the open note save to Samsung Cloud after a minute without changes. Choose **Save to cloud** to save sooner. Reopening a saved local draft on Mac leaves it local until you edit it or choose **Save to cloud**.
 
 Reusable authorization is saved in Keychain and renewed automatically. If Samsung revokes it, sign in again. Click your email at the bottom of the sidebar, then **Log out** to remove the saved connection and clear the visible library. Drafts and cache remain. This does not revoke every Samsung session or sign out the browser.
 
 The welcome screen also offers **Import Windows connection** as a fallback, using the official Samsung Notes app on Windows and the optional [Windows helper](docs/windows-helper.md). Imported sessions retain the Windows device identity and cannot renew independently; native sign-in is preferred.
+
+#### Optional Apple Notes sync
+
+Apple Notes integration starts **off**, even if you used it in an earlier version. Samsung Cloud checks and automatic saves work independently.
+
+1. In **Samsung Cloud Notes → Settings**, select **Enable Apple Notes integration** for manual sync.
+2. Choose **Sync with Apple Notes** in the toolbar and confirm. This creates or updates the **Samsung Notes** folder in **On My Mac**. The app briefly closes Notes to write changes and [backs up the entire Notes database](SECURITY.md#apple-notes-on-mac).
+3. To sync in the background, select **Keep in sync automatically**. This requires an existing mirror or a successful first sync. In automatic mode, typing here can temporarily close Apple Notes, and edits from Apple Notes save to Samsung Cloud after a minute without changes. In manual mode, imported edits stay in local drafts for review.
+
+If macOS denies access and offers a folder choice, allow only `~/Library/Group Containers/group.com.apple.notes`. [Review the access and backup details](SECURITY.md#apple-notes-on-mac) before changing permissions.
+
+Turning off the integration stops monitoring and keeps your copies, drafts and backups. If you enable it again, choose automatic sync separately.
 
 ### Terminal
 

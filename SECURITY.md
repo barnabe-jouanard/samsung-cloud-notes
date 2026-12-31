@@ -25,3 +25,11 @@ Logout removes this app's saved authorization/session, clears the visible librar
 The optional Windows helper uses AES-GCM exports with a DPAPI-protected recovery key. Native Mac sign-in is preferred over borrowed Windows identities.
 
 Signing identities stay in the login Keychain. Replacing the helper or identity may require approval. Do not disable macOS security or grant broad Keychain access to avoid prompts. Builds are not Developer ID signed or notarized.
+
+## Apple Notes on Mac
+
+Apple Notes integration is off by default. While off, the app skips Apple Notes database checks and blocks direct Apple Notes sync commands.
+
+If macOS denies access, check **System Settings → Privacy & Security → Files & Folders** for Samsung Cloud Notes. When macOS offers a choice of protected folders, allow only `~/Library/Group Containers/group.com.apple.notes`. That folder contains the database, its SQLite side files and local attachments. This permission can expose notes outside the mirrored folder. If folder-specific access is unavailable, you can keep sync off and continue using Samsung Cloud. [Apple explains the available privacy settings](https://support.apple.com/en-us/149699).
+
+The app closes Notes while writing to its local database. Backups in `~/Library/Application Support/SamsungCloudNotes/AppleNotesBackups/` contain the entire database and may include private notes outside the mirrored folder. The app keeps up to five backups. Turning off the integration leaves these backups in place and does not revoke macOS permissions.

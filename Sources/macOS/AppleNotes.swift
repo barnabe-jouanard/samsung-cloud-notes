@@ -514,28 +514,41 @@ enum SQLValue: Equatable {
 }
 
 final class SQLiteDatabase {
+    let access: AppleNotesAccess
     private var handle: OpaquePointer?
     private static let transient = unsafeBitCast(-1, to: sqlite3_destructor_type.self)
 
     /// `readOnly` reads alongside a running Notes (SQLite's write-ahead log gives each read a consistent snapshot).
     init(path: String, readOnly: Bool = false) throws {
-        guard sqlite3_open_v2(path, &handle, readOnly ? SQLITE_OPEN_READONLY : SQLITE_OPEN_READWRITE, nil) == SQLITE_OK else {
-            let message = handle.map { String(cString: sqlite3_errmsg($0)) } ?? "unknown error"
+        access = AppleNotesAccess(path: path)
+        let code = sqlite3_open_v2(path, &handle, readOnly ? SQLITE_OPEN_READONLY : SQLITE_OPEN_READWRITE, nil)
+        guard code == SQLITE_OK else {
+            let failure = error(code)
             sqlite3_close(handle); handle = nil
-            throw NotesError.message("Could not open Apple Notes' database (\(message)). Allow Samsung Cloud Notes in System Settings → Privacy & Security → Full Disk Access, then try again.")
+            throw failure
+        }
+        // SQLite can silently fall back to read-only when a read-write open fails.
+        if !readOnly, sqlite3_db_readonly(handle, "main") == 1 {
+            let failure = access.databaseError(code: SQLITE_READONLY, system: sqlite3_system_errno(handle),
+                                               message: "The database opened in read-only mode.")
+            sqlite3_close(handle); handle = nil
+            throw failure
         }
         sqlite3_busy_timeout(handle, 5000)
     }
     deinit { sqlite3_close(handle) }
 
-    private func error(_ sql: String) -> Error {
-        NotesError.message("Apple Notes database error: \(String(cString: sqlite3_errmsg(handle))) [\(sql.prefix(60))]")
+    private func error(_ code: Int32) -> Error {
+        let system = handle.map { sqlite3_system_errno($0) } ?? 0
+        let message = handle.map { String(cString: sqlite3_errmsg($0)) } ?? String(cString: sqlite3_errstr(code))
+        return access.databaseError(code: code, system: system, message: message)
     }
 
     @discardableResult
     func rows(_ sql: String, _ arguments: [SQLValue] = []) throws -> [[String: SQLValue]] {
         var statement: OpaquePointer?
-        guard sqlite3_prepare_v2(handle, sql, -1, &statement, nil) == SQLITE_OK else { throw error(sql) }
+        let code = sqlite3_prepare_v2(handle, sql, -1, &statement, nil)
+        guard code == SQLITE_OK else { throw error(code) }
         defer { sqlite3_finalize(statement) }
         for (offset, value) in arguments.enumerated() {
             let index = Int32(offset + 1)
@@ -551,7 +564,7 @@ final class SQLiteDatabase {
         while true {
             let step = sqlite3_step(statement)
             if step == SQLITE_DONE { break }
-            guard step == SQLITE_ROW else { throw error(sql) }
+            guard step == SQLITE_ROW else { throw error(step) }
             var row: [String: SQLValue] = [:]
             for column in 0..<sqlite3_column_count(statement) {
                 let name = String(cString: sqlite3_column_name(statement, column))
@@ -589,7 +602,7 @@ final class SQLiteDatabase {
 final class AppleNoteStore {
     static var defaultPath: String {
         FileManager.default.homeDirectoryForCurrentUser
-            .appendingPathComponent("Library/Group Containers/group.com.apple.notes/NoteStore.sqlite").path
+            .appendingPathComponent(AppleNotesAccess.folder + "/NoteStore.sqlite", isDirectory: false).path
     }
     let db: SQLiteDatabase
     private var entities: [String: Int64] = [:]
@@ -867,9 +880,11 @@ final class AppleNoteStore {
                 if row["ZFILESIZE"] != nil { row["ZFILESIZE"] = .int(Int64(data.count)) }
                 let folder = accountRoot.appendingPathComponent("Media/\(mediaID)", isDirectory: true)
                 let file = folder.appendingPathComponent(generation, isDirectory: true).appendingPathComponent(fileName)
-                try FileManager.default.createDirectory(at: file.deletingLastPathComponent(), withIntermediateDirectories: true)
-                written.append(folder)
-                try data.write(to: file, options: .atomic)
+                do {
+                    try FileManager.default.createDirectory(at: file.deletingLastPathComponent(), withIntermediateDirectories: true)
+                    written.append(folder)
+                    try data.write(to: file, options: .atomic)
+                } catch { throw db.access.fileError(error) }
                 try db.insert("ZICCLOUDSYNCINGOBJECT", row)
                 try db.insert("ZICCLOUDSYNCINGOBJECT", media)
             }
@@ -1028,9 +1043,7 @@ struct AppleMirror: Codable {
         let root = try LocalStore.directory("AppleNotesBackups")
         let target = root.appendingPathComponent(ISO8601DateFormatter().string(from: Date()).replacingOccurrences(of: ":", with: "-"), isDirectory: true)
         try FileManager.default.createDirectory(at: target, withIntermediateDirectories: true, attributes: [.posixPermissions: 0o700])
-        for suffix in ["", "-wal", "-shm"] where FileManager.default.fileExists(atPath: path + suffix) {
-            try FileManager.default.copyItem(atPath: path + suffix, toPath: target.appendingPathComponent("NoteStore.sqlite" + suffix).path)
-        }
+        try AppleNotesAccess(path: path).copyDatabase(to: target)
         let all = try FileManager.default.contentsOfDirectory(at: root, includingPropertiesForKeys: nil).filter(\.hasDirectoryPath)
             .sorted { $0.lastPathComponent > $1.lastPathComponent }
         for old in all.dropFirst(5) { try? FileManager.default.removeItem(at: old) }
@@ -1043,12 +1056,11 @@ struct AppleMirror: Codable {
                     path: String = AppleNoteStore.defaultPath, mirrorURL: URL? = nil, manageNotesApp: Bool = true,
                     writes: Bool = true, reopen: Reopen = .always, backup makeBackup: Bool = true, index: SamsungIndex? = nil,
                     load: (AssetRecord, CloudDocument) async -> Data? = { _, _ in nil }) async throws -> Report {
-        let mirrorURL = try mirrorURL ?? AppleMirror.url()
-        guard FileManager.default.fileExists(atPath: path) else {
-            throw NotesError.message("Apple Notes has no data on this Mac yet. Open Notes once, then try again.")
-        }
+        try AppleNotesPreferences.app.requireEnabled()
         // One pass at a time: the button and automatic sync share the mirror and Notes' database.
         guard !inProgress else { throw NotesError.message("Apple Notes is being synced automatically right now. Try again in a moment.") }
+        try AppleNotesAccess(path: path).checkDatabase(writing: writes)
+        let mirrorURL = try mirrorURL ?? AppleMirror.url()
         inProgress = true; defer { inProgress = false }
         var report = Report()
         // Pictures are fetched before Notes is closed, so it stays usable during downloads.
@@ -1222,8 +1234,8 @@ extension NotesModel {
     var appleIndex: AppleNotesSync.SamsungIndex? {
         account.isEmpty || notes.isEmpty ? nil : AppleNotesSync.SamsungIndex(account: account, notes: notes)
     }
-    func syncAppleNotes() async {
-        guard !busy else { return }
+    @discardableResult func syncAppleNotes() async -> AppleNotesSync.Report? {
+        guard !busy else { return nil }
         preserveDraft()
         busy = true; status = "Syncing with Apple Notes…"
         defer { busy = false }
@@ -1231,11 +1243,12 @@ extension NotesModel {
             let report = try await AppleNotesSync.run(appleSyncItems, drafts: drafts, index: appleIndex) { asset, document in
                 try? await self.attachmentData(asset, document: document)
             }
-            if let id = selection, report.imported.contains(id), let document = loaded[id] { try present(document) }
             status = report.summary
+            return report
         } catch {
             self.error = "Apple Notes sync did not finish: " + error.localizedDescription
-            status = "Apple Notes sync stopped; its database was rolled back. Backups: Local copies → AppleNotesBackups."
+            status = "Apple Notes sync stopped. " + error.localizedDescription
+            return nil
         }
     }
 }
@@ -1257,6 +1270,7 @@ enum AppleNotesSelfTest {
             throw NotesError.message("Highlight mapping mismatch.")
         }
         try attachments()
+        try accessChecks()
     }
 }
 

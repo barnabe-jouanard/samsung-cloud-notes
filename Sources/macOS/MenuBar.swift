@@ -10,7 +10,8 @@ import SwiftUI
     nonisolated static let key = "keepInMenuBar"
     nonisolated static let testSuite = "local.samsung-cloud-notes.menu-bar-test"
     /// The app's preferences, or a throwaway domain for `--menu-bar-test` so a test never changes the real setting.
-    static let store: UserDefaults = CommandLine.arguments.contains("--menu-bar-test") ? UserDefaults(suiteName: testSuite) ?? .standard : .standard
+    static let testing = CommandLine.arguments.contains("--menu-bar-test")
+    static let store: UserDefaults = testing ? UserDefaults(suiteName: testSuite)! : .standard
     private var observation: NSKeyValueObservation?
 
     var keepInMenuBar: Bool {
@@ -79,14 +80,15 @@ extension UserDefaults {
 /// so closing the window never stops syncing.
 @MainActor final class NotesAppDelegate: NSObject, NSApplicationDelegate {
     lazy var model = NotesModel()
-    lazy var live = AppleNotesLive()
+    lazy var live = AppleNotesLive(preferences: MenuBarMode.testing
+        ? AppleNotesPreferences(defaults: MenuBarMode.store, domain: MenuBarMode.testSuite) : .app)
     private var started = false
     private var timer: Timer?
 
     func applicationDidFinishLaunching(_ notification: Notification) {
         NotificationCenter.default.addObserver(self, selector: #selector(windowWillClose(_:)), name: NSWindow.willCloseNotification, object: nil)
         _ = MenuBarMode.shared // follows the setting from launch on, whichever menu changes it
-        if CommandLine.arguments.contains("--menu-bar-test") { Task { await menuBarTest() }; return }
+        if MenuBarMode.testing { Task { await menuBarTest() }; return }
         started = true
         live.attach(model)
         Task { await model.connect() }
@@ -106,7 +108,7 @@ extension UserDefaults {
 
     func applicationWillTerminate(_ notification: Notification) {
         guard started else { return }
-        model.preserveDraft(); live.appWillTerminate()
+        model.preserveDraft(); live.restoreNotesIfNeeded()
     }
 
     func applicationShouldTerminateAfterLastWindowClosed(_ sender: NSApplication) -> Bool { false }
@@ -166,6 +168,7 @@ extension UserDefaults {
             fputs("Menu bar test failed: \(message)\nStatus items: \(items().joined(separator: " | ")) · remembered: \(visibility)\n", stderr); restore(); exit(1)
         }
         MenuBarMode.store.removePersistentDomain(forName: MenuBarMode.testSuite)
+        live.enabled = false
         guard await wait({ mode.windowOpen }) else { fail("the window did not open") }
         // An item removed earlier is remembered as hidden; turning the option on must still show it.
         UserDefaults.standard.set(false, forKey: "NSStatusItem VisibleCC Item-0")
@@ -207,7 +210,10 @@ extension UserDefaults {
         }
         // The Sync with Apple Notes button is a two-part control; its second part holds the drop-down menu.
         let toolbarButton = { () -> NSSegmentedControl? in
-            func control(_ view: NSView) -> NSSegmentedControl? { (view as? NSSegmentedControl) ?? view.subviews.lazy.compactMap(control).first }
+            @MainActor func control(_ view: NSView) -> NSSegmentedControl? {
+                if let segmented = view as? NSSegmentedControl { return segmented }
+                return view.subviews.lazy.compactMap(control).first
+            }
             return NSApp.windows.compactMap(\.toolbar).flatMap(\.items).first(where: { $0.label == "Sync with Apple Notes" })?.view.flatMap(control)
         }
         let toolbarMenu = { () -> NSMenu? in
@@ -225,30 +231,45 @@ extension UserDefaults {
         }
         func menus() -> String {
             let items = NSApp.windows.compactMap(\.toolbar).flatMap(\.items).map { "\(type(of: $0)):\($0.label)" }.joined(separator: ", ")
-            return "toolbar items [\(items)] · toolbar menu [\(describe(toolbarMenu()))] · menu bar menu [\(describe(statusMenu()))] · sync=\(live.enabled) menuBar=\(mode.keepInMenuBar)"
+            return "toolbar items [\(items)] · toolbar menu [\(describe(toolbarMenu()))] · menu bar menu [\(describe(statusMenu()))] · sync=\(live.automatic) menuBar=\(mode.keepInMenuBar)"
         }
-        // The Apple Notes menu is enabled once notes are listed.
+        // Even with notes listed, only Settings can expose the Apple Notes controls.
         model.notes = [NoteRecord(id: "menu-bar-test", resourceID: "", commit: "", modified: 0, locked: false, encrypted: false)]
-        live.enabled = true
         let sync = "Keep in sync automatically", barSync = "Keep Apple Notes in Sync", stay = "Stay in menu bar when closed"
+        guard toolbarButton() == nil, item(statusMenu(), barSync) == nil, item(statusMenu(), "Check for Changes Now") != nil else {
+            fail("unexpected controls with integration off: \(menus())")
+        }
+        live.enabled = true
         // Opened once the button is enabled, as a person can (a menu opened earlier would keep its greyed-out items).
         guard await wait({ toolbarButton()?.isEnabled == true }) else { fail("the Sync with Apple Notes button stayed disabled: \(menus())") }
+        guard await wait({ state(toolbarMenu(), sync) == .off && state(statusMenu(), barSync) == .off }) else {
+            fail("integration did not start in manual mode: \(menus())")
+        }
+        live.automatic = true
         guard await wait({ item(toolbarMenu(), sync)?.enabled == true && state(toolbarMenu(), sync) == .on && state(statusMenu(), barSync) == .on }) else {
             fail("menus did not show the settings: \(menus())")
         }
         guard choose(toolbarMenu(), sync) else { fail("could not choose \(sync): \(menus())") }
-        guard await wait({ !live.enabled && state(toolbarMenu(), sync) == .off && state(statusMenu(), barSync) == .off }) else {
+        guard await wait({ !live.automatic && state(toolbarMenu(), sync) == .off && state(statusMenu(), barSync) == .off }) else {
             fail("turning sync off in the toolbar menu left a check mark: \(menus())")
         }
         guard choose(statusMenu(), barSync) else { fail("could not choose \(barSync): \(menus())") }
-        guard await wait({ live.enabled && state(toolbarMenu(), sync) == .on && state(statusMenu(), barSync) == .on }) else {
+        guard await wait({ live.automatic && state(toolbarMenu(), sync) == .on && state(statusMenu(), barSync) == .on }) else {
             fail("turning sync on in the menu bar menu left the check marks off: \(menus())")
+        }
+        live.enabled = false
+        guard await wait({ toolbarButton() == nil && item(statusMenu(), barSync) == nil && item(statusMenu(), "Check for Changes Now") != nil }) else {
+            fail("disabling Apple Notes left sync controls or hid Samsung Cloud: \(menus())")
+        }
+        live.enabled = true
+        guard await wait({ state(toolbarMenu(), sync) == .off && state(statusMenu(), barSync) == .off }) else {
+            fail("automatic sync resumed without consent: \(menus())")
         }
         guard state(toolbarMenu(), stay) == .on, choose(toolbarMenu(), stay) else { fail("\(stay) is not checked: \(menus())") }
         guard await wait({ !mode.keepInMenuBar && !statusItem() && state(toolbarMenu(), stay) == .off }) else {
             fail("turning the menu bar item off from the toolbar menu left it or its check mark: \(menus())")
         }
-        print("Menu bar test passed: closing leaves the Dock, the menu bar item stays, reopening restores both, check marks follow both menus.")
+        print("Menu bar test passed: Dock, reopening, optional Apple Notes controls and check marks.")
         restore()
         exit(0)
     }
@@ -264,9 +285,11 @@ struct NotesMenuBarContent: View {
     var body: some View {
         Button("Open Samsung Cloud Notes") { mode.showWindow { openWindow(id: "main") } }
         Divider()
-        Text(model.account.isEmpty ? "Not signed in" : live.syncing ? "Apple Notes kept in sync" : "Apple Notes sync is off")
-        if !model.status.isEmpty { Text(String(model.status.prefix(90))) }
-        Toggle("Keep Apple Notes in Sync", isOn: $live.enabled)
+        if model.account.isEmpty { Text("Not signed in") }
+        else if let reason = live.pauseReason { Text(String(reason.prefix(90))) }
+        else if live.enabled { Text(live.syncing ? "Apple Notes kept in sync" : live.automatic ? "First Apple Notes sync required" : "Apple Notes sync is manual") }
+        if !model.status.isEmpty, model.status != live.pauseReason { Text(String(model.status.prefix(90))) }
+        if live.enabled { Toggle("Keep Apple Notes in Sync", isOn: $live.automatic).disabled(live.busy) }
         Button(live.checking ? "Checking Samsung Cloud…" : "Check for Changes Now") { Task { await live.checkNow() } }
             .disabled(model.account.isEmpty || model.busy || live.checking)
         Divider()
