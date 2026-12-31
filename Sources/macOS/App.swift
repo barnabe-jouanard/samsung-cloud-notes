@@ -314,7 +314,7 @@ private struct AppleNotesSettings: View {
             catch { exit(1) }
         }
         if CommandLine.arguments.dropFirst().first == "--cli" { CommandLineTool.run(Array(CommandLine.arguments.dropFirst(2))) }
-        let appleCommands: Set<String> = ["--sync-apple-notes", "--sync-apple-notes-from-cache", "--apple-notes-dbtest", "--apple-notes-cachetest"]
+        let appleCommands: Set<String> = ["--sync-apple-notes", "--sync-apple-notes-from-cache"]
         if !appleCommands.isDisjoint(with: CommandLine.arguments) {
             do { try AppleNotesPreferences.app.requireEnabled() }
             catch { fputs(error.localizedDescription + "\n", stderr); exit(1) }

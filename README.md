@@ -61,7 +61,7 @@ Apple Notes integration starts **off**, even if you used it in an earlier versio
 2. Choose **Sync with Apple Notes** in the toolbar and confirm. This creates or updates the **Samsung Notes** folder in **On My Mac**. The app briefly closes Notes to write changes and [backs up the entire Notes database](SECURITY.md#apple-notes-on-mac).
 3. To sync in the background, select **Keep in sync automatically**. This requires an existing mirror or a successful first sync. In automatic mode, typing here can temporarily close Apple Notes, and edits from Apple Notes save to Samsung Cloud after a minute without changes. In manual mode, imported edits stay in local drafts for review.
 
-If macOS denies access and offers a folder choice, allow only `~/Library/Group Containers/group.com.apple.notes`. [Review the access and backup details](SECURITY.md#apple-notes-on-mac) before changing permissions.
+If macOS prompts for access to data from other apps or offers a folder choice, allow only `~/Library/Group Containers/group.com.apple.notes`; on macOS versions without folder-specific access for Notes, **Full Disk Access** is required to use Apple Notes sync. [Review the access and backup details](SECURITY.md#apple-notes-on-mac) before changing permissions.
 
 Turning off the integration stops monitoring and keeps your copies, drafts and backups. If you enable it again, choose automatic sync separately.
 

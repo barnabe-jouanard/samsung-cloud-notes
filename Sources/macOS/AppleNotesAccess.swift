@@ -7,10 +7,10 @@ struct AppleNotesAccess {
     let path: String
     static let folder = "Library/Group Containers/group.com.apple.notes"
     static let guidance = """
-        In System Settings → Privacy & Security, check Files & Folders for Samsung Cloud Notes. \
-        If macOS offers a folder choice, allow only the Apple Notes folder shown below.
+        If macOS prompts to allow access to data from other apps, allow it; or check System Settings → Privacy & Security → Files & Folders for Samsung Cloud Notes. \
+        If macOS offers a folder choice, allow only the Apple Notes folder shown below. \
+        If folder-specific access is unavailable, enable Full Disk Access for Samsung Cloud Notes (or leave Apple Notes sync off).
         ~/\(folder)
-        If you can’t limit access to this folder, you can leave sync off.
         """
 
     enum Failure: LocalizedError {

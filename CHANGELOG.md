@@ -1,5 +1,13 @@
 # Changelog
 
+## 1.2.1-beta.1 — 2026-12-31
+
+First preview for **1.2.1**, built on top of stable **1.2.0** (retaining all changes from `1.2.0-rc.2` and `1.2.0`).
+
+- **Fix multi-page drawings on macOS 27 (#4, #6):** walks each page layer's XML elements directly instead of using `.//objectList/object` XPath, fixing macOS 27.2+ painting later pages' strokes onto earlier pages. Contributed by **Jalmusta** ([@Jalmusta](https://github.com/Jalmusta)), with follow-up cleanup switching folder indexing to an iterative `descendants(_:)` walk and adding the Android regression test.
+- **Make Apple Notes integration opt-in on macOS (#5):** Apple Notes sync now starts **off** by default and is configured in **Samsung Cloud Notes → Settings** (separate manual vs. automatic sync, toolbar/menu-bar controls hidden when off, pre-quit permission checks and clearer SQLite/permission error classification, and safe cancellation of pending imports when turned off). Contributed by **sabjaaak** ([@sabjaaak](https://github.com/sabjaaak)).
+- **Updater & repository URL migration:** updates the in-app Mac updater and links to `barnabe-jouanard/samsung-cloud-notes`. Existing `1.2.0-rc.2` / `1.2.0` Mac installs pointing at the old username should install this package once manually to restore automatic in-app updates.
+
 ## 1.2.0 — 2026-12-03
 
 Stable **1.2.0**, published as Git tag **v1.2.0**, promoting all features from `1.2.0-beta.1` through `1.2.0-rc.2` across **macOS, iOS, the standalone Android client, and the native Samsung Notes Android port** (now bumped to `1.2.0`, no beta/rc labels).

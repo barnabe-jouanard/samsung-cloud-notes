@@ -1056,7 +1056,7 @@ struct AppleMirror: Codable {
                     path: String = AppleNoteStore.defaultPath, mirrorURL: URL? = nil, manageNotesApp: Bool = true,
                     writes: Bool = true, reopen: Reopen = .always, backup makeBackup: Bool = true, index: SamsungIndex? = nil,
                     load: (AssetRecord, CloudDocument) async -> Data? = { _, _ in nil }) async throws -> Report {
-        try AppleNotesPreferences.app.requireEnabled()
+        if path == AppleNoteStore.defaultPath { try AppleNotesPreferences.app.requireEnabled() }
         // One pass at a time: the button and automatic sync share the mirror and Notes' database.
         guard !inProgress else { throw NotesError.message("Apple Notes is being synced automatically right now. Try again in a moment.") }
         try AppleNotesAccess(path: path).checkDatabase(writing: writes)

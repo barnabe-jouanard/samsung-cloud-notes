@@ -5,7 +5,7 @@ import FoundationXML
 import CryptoKit
 import Security
 
-let appVersion = "1.2.0"
+let appVersion = "1.2.1-beta.1"
 let appShortVersion = appVersion.components(separatedBy: "-")[0]
 var transientSession: AccountSession?
 
@@ -51,8 +51,16 @@ extension XMLElement {
     /// All descendant elements with `name`, depth first in document order. Walks the tree because
     /// `.//name` on a nested element can also return later elements (seen on macOS 27.2 and 27.3).
     func descendants(_ name: String) -> [XMLElement] {
-        let nodes: [XMLNode]? = children // Optional in Foundation, not in PortableXML.
-        return (nodes ?? []).compactMap { $0 as? XMLElement }.flatMap { ($0.name == name ? [$0] : []) + $0.descendants(name) }
+        var found: [XMLElement] = []
+        let rootChildren: [XMLNode]? = children // Optional in Foundation, not in PortableXML.
+        var stack = Array((rootChildren ?? []).reversed())
+        while let node = stack.popLast() {
+            guard let element = node as? XMLElement else { continue }
+            if element.name == name { found.append(element) }
+            let next: [XMLNode]? = element.children
+            if let next, !next.isEmpty { stack.append(contentsOf: next.reversed()) }
+        }
+        return found
     }
 }
 
@@ -168,7 +176,7 @@ func visibleFolderRows(_ rows: [FolderRow], collapsed: Set<String>) -> [FolderRo
 func applyFolderIndex(_ folderData: Data, notes: inout [String: NoteRecord]) throws -> [FolderRecord] {
     let folderXML = try XMLDocument(data: folderData, options: [.nodeLoadExternalEntitiesNever])
     var folders: [FolderRecord] = []
-    for node in (try folderXML.rootElement()?.first("folderResource")?.nodes(forXPath: ".//node") ?? []).compactMap({ $0 as? XMLElement }) {
+    for node in folderXML.rootElement()?.first("folderResource")?.descendants("node") ?? [] {
         let state = node.value("state")
         if node.attr("type") == "folder", state == "normal" {
             folders.append(FolderRecord(id: node.attr("id"), name: decodedCloudName(node.value("name")), parent: node.value("parentFolderNodeId")))

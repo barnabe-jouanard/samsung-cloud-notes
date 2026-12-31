@@ -81,6 +81,10 @@ class OfflineTest {
         assertEquals(InkPoint(30.0, 40.0), ink.points[1])
         assertEquals(0xff123456L, ink.color)
         assertThrows(NotesException::class.java) { InkStroke(fixture.copyOf(25)) }
+        val inkObject = "<object type=\"stroke\"><strokeBinary>${base64(fixture)}</strokeBinary></object>"
+        val inkPages = listOf(3, 2, 1).joinToString("") { "<page><layerList><layer><objectList>${inkObject.repeat(it)}</objectList></layer></layerList></page>" }
+        val drawing = CloudDocument("drawing", "<CompareNoteView><noteResource><pageList>$inkPages</pageList></noteResource></CompareNoteView>".toByteArray())
+        assertEquals(listOf(3, 2, 1), drawing.drawingPages.map { it.strokes.size })
     }
 
     @Test fun initialCursor() {
