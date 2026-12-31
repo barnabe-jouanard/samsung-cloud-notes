@@ -96,13 +96,13 @@ struct NotesView: View {
         NavigationSplitView {
             VStack(spacing: 0) {
             List(selection: $model.folder) {
-                Label("All notes", systemImage: "doc.text").tag("all")
+                SidebarLabel("All notes", systemImage: "doc.text").tag("all")
                 Section("Folders") {
                     ForEach(visibleFolderRows(folderRows(model.folders), collapsed: collapsedFolders)) { row in
                         FolderSidebarRow(row: row, hasChildren: model.folders.contains { $0.parent == row.id && $0.id != row.id }, collapsed: $collapsedFolders).tag(row.folder.id)
                     }
                 }
-                Label("Trash", systemImage: "trash").tag("trash")
+                SidebarLabel("Trash", systemImage: "trash").tag("trash")
             }
             .navigationTitle("Samsung Cloud Notes")
             Divider()
@@ -538,8 +538,48 @@ private struct FolderSidebarRow: View {
             } else {
                 Color.clear.frame(width: 14, height: 1)
             }
-            Label(row.folder.name, systemImage: "folder")
+            SidebarLabel(row.folder.name, systemImage: "folder")
         }
         .padding(.leading, CGFloat(row.depth) * 16)
+    }
+}
+
+private struct SidebarLabel: View {
+    let title: String
+    let systemImage: String
+
+    init(_ title: String, systemImage: String) {
+        self.title = title
+        self.systemImage = systemImage
+    }
+
+    var body: some View {
+        if #available(macOS 14.0, *) {
+            AdaptiveSidebarLabel(title: title, systemImage: systemImage)
+        } else {
+            Label(title, systemImage: systemImage)
+        }
+    }
+}
+
+@available(macOS 14.0, *)
+private struct AdaptiveSidebarLabel: View {
+    let title: String
+    let systemImage: String
+    @Environment(\.appearsActive) private var appearsActive
+
+    var body: some View {
+        if appearsActive {
+            Label(title, systemImage: systemImage)
+        } else {
+            // Avoid macOS 27's vibrantColorMatrixSourceOver compositing filter on
+            // inactive sidebar icons, which drops out over Liquid Glass in Mission Control.
+            Label {
+                Text(title)
+            } icon: {
+                Image(systemName: systemImage)
+                    .foregroundStyle(.secondary)
+            }
+        }
     }
 }

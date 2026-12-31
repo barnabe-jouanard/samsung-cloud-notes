@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.2.1-beta.2 — 2026-12-31
+
+Second preview for **1.2.1** (includes everything from `1.2.1-beta.1`).
+
+- **Keep sidebar icons visible in Mission Control and inactive windows on macOS 27:** switches inactive sidebar `Label` icons to `.secondary` foreground rendering instead of macOS's `vibrantColorMatrixSourceOver` compositing filter, preventing folder and Trash icons from disappearing over the translucent sidebar when the window loses focus or enters Mission Control / Desktop Manager, while leaving active-window accent and selection styling untouched.
+
 ## 1.2.1-beta.1 — 2026-12-31
 
 First preview for **1.2.1**, built on top of stable **1.2.0** (retaining all changes from `1.2.0-rc.2` and `1.2.0`).
