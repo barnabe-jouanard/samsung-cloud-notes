@@ -46,6 +46,7 @@ jobs:
           PY
           NOTES_KEYCHAIN_PASSWORD=$(python3 -c 'import secrets;print(secrets.token_urlsafe(32))')
           security create-keychain -p "$NOTES_KEYCHAIN_PASSWORD" "$RUNNER_TEMP/scnotes-release.keychain-db"
+          security set-keychain-settings -t 7200 "$RUNNER_TEMP/scnotes-release.keychain-db"
           security unlock-keychain -p "$NOTES_KEYCHAIN_PASSWORD" "$RUNNER_TEMP/scnotes-release.keychain-db"
           security import "$RUNNER_TEMP/scnotes-release.p12" -k "$RUNNER_TEMP/scnotes-release.keychain-db" -P "$NOTES_SIGNING_PASSWORD" -T /usr/bin/codesign
           security set-key-partition-list -S apple-tool:,apple:,codesign: -s -k "$NOTES_KEYCHAIN_PASSWORD" "$RUNNER_TEMP/scnotes-release.keychain-db" >/dev/null
