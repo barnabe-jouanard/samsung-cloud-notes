@@ -555,31 +555,49 @@ private struct SidebarLabel: View {
 
     var body: some View {
         if #available(macOS 14.0, *) {
-            AdaptiveSidebarLabel(title: title, systemImage: systemImage)
+            ProminenceSidebarLabel(title: title, systemImage: systemImage)
         } else {
-            Label(title, systemImage: systemImage)
+            SidebarLabelContent(title: title, systemImage: systemImage, selected: false, appearsActive: true)
         }
     }
 }
 
 @available(macOS 14.0, *)
-private struct AdaptiveSidebarLabel: View {
+private struct ProminenceSidebarLabel: View {
     let title: String
     let systemImage: String
+    @Environment(\.backgroundProminence) private var backgroundProminence
     @Environment(\.appearsActive) private var appearsActive
 
     var body: some View {
-        if appearsActive {
-            Label(title, systemImage: systemImage)
-        } else {
-            // Avoid macOS 27's vibrantColorMatrixSourceOver compositing filter on
-            // inactive sidebar icons, which drops out over Liquid Glass in Mission Control.
-            Label {
-                Text(title)
-            } icon: {
-                Image(systemName: systemImage)
-                    .foregroundStyle(.secondary)
-            }
+        SidebarLabelContent(title: title, systemImage: systemImage, selected: backgroundProminence == .increased, appearsActive: appearsActive)
+    }
+}
+
+private struct SidebarLabelContent: View {
+    let title: String
+    let systemImage: String
+    let selected: Bool
+    let appearsActive: Bool
+
+    var body: some View {
+        // Draw the symbol beside the title instead of using Label. On macOS 27,
+        // Mission Control thumbnails omit sidebar Label icons even when the same
+        // SF Symbol still renders as a standalone Image, which is why the beta.2
+        // Label restyle left folder and Trash icons missing.
+        HStack(spacing: 6) {
+            Image(systemName: systemImage)
+                .foregroundStyle(iconStyle)
+                .imageScale(.medium)
+            Text(title)
         }
+        .accessibilityElement(children: .combine)
+    }
+
+    private var iconStyle: Color {
+        // Emphasized selection uses the system primary colour so the glyph can
+        // invert on the accent highlight; unselected sidebar icons stay accent-tinted.
+        if selected { return appearsActive ? Color.primary : Color.secondary }
+        return Color.accentColor
     }
 }

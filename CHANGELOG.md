@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.2.1-beta.3 — 2026-12-31
+
+Third preview for **1.2.1** (includes everything from `1.2.1-beta.2`).
+
+- **Keep sidebar icons visible in Mission Control on macOS 27:** draws All notes, folder, and Trash sidebar rows as an explicit symbol plus title instead of SwiftUI `Label`. macOS 27 Mission Control thumbnails omit sidebar `Label` icons, and the `1.2.1-beta.2` inactive-`Label` restyle still used `Label`, so those icons kept disappearing. Selected-row icon colour still follows the accent selection.
+
 ## 1.2.1-beta.2 — 2026-12-31
 
 Second preview for **1.2.1** (includes everything from `1.2.1-beta.1`).
